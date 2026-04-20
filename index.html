@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Video Editor — Premiere Pro</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- CSInterface for CEP -->
+  <script src="lib/CSInterface.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="app-logo">
+      <div class="logo-icon">⚡</div>
+      <span class="logo-text">AI Video Editor</span>
+    </div>
+    <div class="server-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Checking...</span>
+    </div>
+  </header>
+
+  <!-- ── Timeline Info Bar ──────────────────────────────────────────────── -->
+  <div style="padding:6px 14px; background:var(--bg-secondary); border-bottom:1px solid var(--border);">
+    <div class="timeline-bar" id="timeline-bar">
+      <div class="tl-chip">🎬 <span>No sequence</span></div>
+    </div>
+  </div>
+
+  <!-- ── Tab Bar ────────────────────────────────────────────────────────── -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="generate" id="tab-generate">
+      <span class="tab-icon">🎨</span>Generate
+    </button>
+    <button class="tab-btn" data-tab="edit" id="tab-edit">
+      <span class="tab-icon">🤖</span>Edit AI
+    </button>
+    <button class="tab-btn" data-tab="kinetic" id="tab-kinetic">
+      <span class="tab-icon">⚡</span>Kinetic
+    </button>
+    <button class="tab-btn" data-tab="sfx" id="tab-sfx">
+      <span class="tab-icon">🔊</span>Sound FX
+    </button>
+    <button class="tab-btn" data-tab="settings" id="tab-settings">
+      <span class="tab-icon">⚙️</span>Settings
+    </button>
+  </nav>
+
+  <!-- ── Tab Content ────────────────────────────────────────────────────── -->
+  <div class="tab-content">
+
+    <!-- ════════════ TAB 1: GENERATE ════════════ -->
+    <div class="tab-panel active" id="panel-generate">
+
+      <div class="section-label">AI Image &amp; Video Generation</div>
+
+      <div class="card">
+        <div class="input-group">
+          <label class="input-label" for="gen-prompt">Describe what to generate</label>
+          <textarea id="gen-prompt" rows="3"
+            placeholder="e.g. cinematic sunset over Tokyo, neon-lit streets, 4K, film grain..."></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-gen-img" onclick="generateImage()" style="flex:1">
+            🖼 Generate Image
+          </button>
+          <button class="btn btn-secondary" id="btn-gen-vid" onclick="generateVideo()" style="flex:1">
+            🎬 Generate Video
+          </button>
+        </div>
+
+        <div class="progress-wrap" id="gen-progress">
+          <div class="progress-label">
+            <span>Progress</span>
+            <span>Working...</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+        </div>
+      </div>
+
+      <!-- Thumbnail Grid -->
+      <div class="section-label">Generated Media</div>
+      <div class="thumb-grid" id="media-grid">
+        <div class="empty-state" id="thumb-empty" style="grid-column:1/-1">
+          <span class="empty-icon">🖼️</span>
+          <p>Generated images &amp; videos will appear here</p>
+        </div>
+      </div>
+
+    </div><!-- /panel-generate -->
+
+
+    <!-- ════════════ TAB 2: AI EDIT ════════════ -->
+    <div class="tab-panel" id="panel-edit">
+
+      <div class="section-label">Natural Language Video Editing</div>
+
+      <!-- Chat Messages -->
+      <div class="chat-messages" id="chat-messages">
+        <div class="chat-msg system">
+          Describe what you want to change on your timeline. Claude AI will parse it and execute the edits.
+        </div>
+      </div>
+
+      <!-- Plan Preview -->
+      <div class="plan-preview" id="plan-preview"></div>
+
+      <!-- Execute Button -->
+      <button class="btn btn-success btn-full" id="btn-execute-plan"
+        onclick="executePlan()" style="display:none; margin-bottom:8px;">
+        ▶ Execute Edit Plan on Timeline
+      </button>
+
+      <!-- Chat Input -->
+      <div class="chat-input-row">
+        <textarea id="edit-prompt" rows="2"
+          placeholder="e.g. Make the first 10 seconds faster, add cinematic color grade, whoosh at every cut..."
+          onkeydown="handleEditKeydown(event)"></textarea>
+        <button class="btn btn-primary" onclick="sendEditCommand()" style="padding:0 12px;">
+          →
+        </button>
+      </div>
+
+      <div class="progress-wrap" id="edit-progress">
+        <div class="progress-label"><span>AI</span><span>Processing...</span></div>
+        <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+      </div>
+
+      <!-- Quick Commands -->
+      <div class="section-label mt-10">Quick Commands</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" style="flex:1;font-size:10px"
+          onclick="document.getElementById('edit-prompt').value='Apply cinematic color grade to all clips'">
+          🎨 Cinematic Grade
+        </button>
+        <button class="btn btn-secondary" style="flex:1;font-size:10px"
+          onclick="document.getElementById('edit-prompt').value='Speed up the first 10 seconds to 200%'">
+          ⚡ Speed Ramp
+        </button>
+      </div>
+      <div class="btn-row mt-6">
+        <button class="btn btn-secondary" style="flex:1;font-size:10px"
+          onclick="document.getElementById('edit-prompt').value='Add cuts every 2 seconds throughout the timeline'">
+          ✂️ Auto Cut
+        </button>
+        <button class="btn btn-secondary" style="flex:1;font-size:10px"
+          onclick="document.getElementById('edit-prompt').value='Add zoom punch effects on all major cuts'">
+          🔍 Zoom Punches
+        </button>
+      </div>
+
+    </div><!-- /panel-edit -->
+
+
+    <!-- ════════════ TAB 3: KINETIC ════════════ -->
+    <div class="tab-panel" id="panel-kinetic">
+
+      <!-- Kinetic Toggle -->
+      <div class="kinetic-toggle-wrap">
+        <div class="kinetic-toggle-label">
+          <span class="icon">⚡</span>
+          <span>Kinetic Mode</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="kinetic-toggle">
+          <div class="toggle-slider"></div>
+        </label>
+      </div>
+
+      <!-- BPM Section -->
+      <div class="section-label">Beat Detection</div>
+      <div class="card">
+        <div class="bpm-display">
+          <div>
+            <div class="bpm-number" id="bpm-number">120</div>
+            <div class="bpm-label">BPM</div>
+          </div>
+          <div class="bpm-pulse" id="bpm-pulse"></div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="audio-file-input">Analyze audio file for BPM</label>
+          <input type="file" id="audio-file-input" accept="audio/*"
+            style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px;width:100%;color:var(--text-primary);">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="detectBPM()" style="flex:1">🎵 Detect BPM</button>
+          <span style="display:flex;align-items:center;gap:4px;flex:1">
+            <input type="number" id="manual-bpm" placeholder="Manual BPM" min="40" max="300" style="flex:1">
+            <button class="btn btn-secondary" onclick="manualBPM()" style="padding:7px 10px">Set</button>
+          </span>
+        </div>
+      </div>
+
+      <!-- Intensity -->
+      <div class="section-label">Edit Intensity</div>
+      <div class="intensity-row">
+        <button class="intensity-btn" data-level="subtle" onclick="setIntensity('subtle')">😌 Subtle</button>
+        <button class="intensity-btn selected-medium" data-level="medium" onclick="setIntensity('medium')">🔥 Medium</button>
+        <button class="intensity-btn" data-level="chaos" data-level="chaos" onclick="setIntensity('chaos')">💥 Chaos</button>
+      </div>
+
+      <!-- Effects Preview -->
+      <div class="section-label">Effects Applied</div>
+      <div class="card">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span>✂️ Beat cuts</span><span class="text-accent">All intensities</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span>🔍 Zoom punches</span><span class="text-accent">Medium + Chaos</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span>💨 Whip pans</span><span class="text-accent">Chaos only</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span>⚡ Flash frames</span><span class="text-accent">Chaos only</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-wrap" id="kinetic-progress">
+        <div class="progress-label"><span>Kinetic</span><span>Processing...</span></div>
+        <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+      </div>
+
+      <button class="btn btn-orange btn-full" onclick="runKineticEdit()">
+        ⚡ Apply Kinetic Edit
+      </button>
+
+    </div><!-- /panel-kinetic -->
+
+
+    <!-- ════════════ TAB 4: SOUND FX ════════════ -->
+    <div class="tab-panel" id="panel-sfx">
+
+      <div class="section-label">AI Sound Effect Placement</div>
+
+      <!-- Claude SFX Planner -->
+      <div class="card">
+        <div class="input-group">
+          <label class="input-label" for="sfx-desc">Describe sound moments (Claude AI)</label>
+          <textarea id="sfx-desc" rows="3"
+            placeholder="e.g. heavy impact at 0:03, whoosh at every cut, ambient rain throughout, bass drop at 0:15..."></textarea>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="planSFX()">
+          🤖 Generate SFX Plan with Claude
+        </button>
+      </div>
+
+      <!-- SFX Plan Preview -->
+      <div id="sfx-plan-list" class="sfx-list" style="display:none;"></div>
+
+      <button class="btn btn-success btn-full" id="btn-execute-sfx"
+        onclick="executeSFXPlan()" style="display:none; margin:8px 0;">
+        ▶ Execute SFX Plan on Timeline
+      </button>
+
+      <div class="divider"></div>
+
+      <!-- Manual Search -->
+      <div class="section-label">Search Freesound Library</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input type="text" id="sfx-search" placeholder="e.g. whoosh, impact, rain..."
+          style="flex:1" onkeydown="if(e.key==='Enter')searchSFX()">
+        <button class="btn btn-secondary" onclick="searchSFX()" style="padding:7px 12px">🔍</button>
+      </div>
+
+      <div class="progress-wrap" id="sfx-progress">
+        <div class="progress-label"><span>SFX</span><span>Processing...</span></div>
+        <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+      </div>
+
+      <div class="sfx-list" id="sfx-list">
+        <div class="empty-state">
+          <span class="empty-icon">🔇</span>
+          <p>Search for sounds or use Claude to auto-plan SFX</p>
+        </div>
+      </div>
+
+    </div><!-- /panel-sfx -->
+
+
+    <!-- ════════════ TAB 5: SETTINGS ════════════ -->
+    <div class="tab-panel" id="panel-settings">
+
+      <div class="section-label">API Configuration</div>
+
+      <!-- Anthropic -->
+      <div class="settings-section">
+        <div class="settings-section-title">🤖 Anthropic Claude</div>
+        <div class="input-group">
+          <label class="input-label" for="key-anthropic">API Key</label>
+          <div class="api-key-field">
+            <input type="password" id="key-anthropic" placeholder="sk-ant-api03-...">
+            <button class="key-toggle" onclick="toggleKeyVisibility('key-anthropic')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stability AI -->
+      <div class="settings-section">
+        <div class="settings-section-title">🖼 Stability AI</div>
+        <div class="input-group">
+          <label class="input-label" for="key-stability">API Key</label>
+          <div class="api-key-field">
+            <input type="password" id="key-stability" placeholder="sk-...">
+            <button class="key-toggle" onclick="toggleKeyVisibility('key-stability')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Runway ML -->
+      <div class="settings-section">
+        <div class="settings-section-title">🎬 Runway ML</div>
+        <div class="input-group">
+          <label class="input-label" for="key-runway">API Key</label>
+          <div class="api-key-field">
+            <input type="password" id="key-runway" placeholder="key_...">
+            <button class="key-toggle" onclick="toggleKeyVisibility('key-runway')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Freesound -->
+      <div class="settings-section">
+        <div class="settings-section-title">🔊 Freesound</div>
+        <div class="input-group">
+          <label class="input-label" for="key-freesound">API Key (Client Secret)</label>
+          <div class="api-key-field">
+            <input type="password" id="key-freesound" placeholder="Your Freesound API key">
+            <button class="key-toggle" onclick="toggleKeyVisibility('key-freesound')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ElevenLabs -->
+      <div class="settings-section">
+        <div class="settings-section-title">🎙 ElevenLabs SFX</div>
+        <div class="input-group">
+          <label class="input-label" for="key-elevenlabs">API Key</label>
+          <div class="api-key-field">
+            <input type="password" id="key-elevenlabs" placeholder="xi-...">
+            <button class="key-toggle" onclick="toggleKeyVisibility('key-elevenlabs')">👁</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" id="btn-save-keys">
+        💾 Save API Keys
+      </button>
+
+      <div class="divider"></div>
+
+      <!-- Server Control -->
+      <div class="section-label">Backend Server</div>
+      <div class="card">
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">
+          Run <code style="color:var(--neon-cyan);font-family:'JetBrains Mono',monospace;font-size:10px;">node server.js</code>
+          in the extension folder to start the backend.
+        </div>
+        <button class="btn btn-secondary btn-full" onclick="checkServer().then(ok=>toast(ok?'Server is online':'Server is offline — run: node server.js', ok?'success':'error'))">
+          🔄 Check Server Status
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- About -->
+      <div style="text-align:center;color:var(--text-muted);font-size:10px;padding:8px 0;">
+        AI Video Editor v1.0.0 — Adobe Premiere Pro CEP Extension<br>
+        Powered by Claude · Stability AI · Runway ML · Freesound · ElevenLabs
+      </div>
+
+    </div><!-- /panel-settings -->
+
+  </div><!-- /tab-content -->
+</div><!-- /app -->
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<script src="main.js"></script>
+</body>
+</html>
